@@ -1,0 +1,145 @@
+# Kbuild do módulo zigcalc.
+#
+# Lido pelo sistema de build do kernel quando rodamos
+#   make -C /lib/modules/$(uname -r)/build M=<esta pasta> modules
+# (o Makefile da raiz do projeto faz isso).
+#
+# obj-m declara um módulo carregável: zigcalc.ko.
+# zigcalc-y lista os objetos que o compõem. O Kbuild compila zigcalc_glue.c
+# com o gcc e as flags do kernel em execução; zigcalc_zig.o vem do compilador
+# Zig pela regra abaixo. Depois os dois são unidos com `ld -r` em zigcalc.o,
+# o modpost gera zigcalc.mod.c (__this_module, tabela __versions com os CRCs,
+# dependências e srcversion), e ele é ligado com zigcalc.o e com o
+# .module-common.o, que traz o vermagic: tudo vira zigcalc.ko.
+
+obj-m := zigcalc.o
+zigcalc-y := zigcalc_glue.o zigcalc_zig.o
+
+ZIG ?= zig
+
+# ---------------------------------------------------------------------------
+# Flags do Zig para gerar código aceitável dentro do kernel
+# ---------------------------------------------------------------------------
+# -target <arch>-freestanding-none : sem SO e sem libc; nenhuma syscall ou
+#                                     dependência de runtime de espaço de usuário.
+# -O ReleaseSmall                   : sem verificações de segurança implícitas
+#                                     (os overflows são tratados explicitamente
+#                                     no código). Uma verificação que sobrasse
+#                                     viraria `ud2` (o `no_panic` do zigcalc.zig
+#                                     reduz o panic a @trap); check_ud2 abaixo
+#                                     recusa o objeto nesse caso.
+# -fno-PIC -mcmodel=kernel          : modelo de código do kernel x86_64 (módulos
+#                                     ficam nos 2 GB superiores do espaço virtual).
+# -mno-red-zone                     : interrupções usam a pilha do kernel logo
+#                                     abaixo do RSP; a red zone seria corrompida.
+# -mcpu=...-sse...+soft_float       : o kernel não salva registradores SIMD/FPU
+#                                     fora de kernel_fpu_begin(); proibido usá-los.
+# +retpoline+retpoline_external_thunk : desvios indiretos passam pelos thunks
+#                                     __x86_indirect_thunk_* do kernel (Spectre v2).
+# -fno-stack-check -fno-stack-protector : sem __zig_probe_stack nem canário do Zig.
+# -fno-unwind-tables               : sem .eh_frame (o kernel usa ORC, não DWARF).
+# -fno-strip                        : mantém um símbolo por função (ReleaseSmall
+#                                     faria strip). Sem ele, o objtool vê chamadas
+#                                     para o "meio" de outra função e recusa o .o.
+#
+# x86_64 é o padrão (também durante o `make clean`, quando o .config do kernel
+# não é lido e os CONFIG_* ficam vazios).
+ifeq ($(CONFIG_ARM64),y)
+# Não testado: deixado como ponto de partida para VMs ARM.
+ZIG_TARGET ?= aarch64-freestanding-none
+ZIG_CPU    ?= generic-neon-fp_armv8
+ZIG_ARCHFLAGS ?=
+else
+ZIG_TARGET ?= x86_64-freestanding-none
+ZIG_CPU    ?= x86_64-mmx-sse-sse2-avx-avx2+soft_float+retpoline+retpoline_external_thunk
+ZIG_ARCHFLAGS ?= -mcmodel=kernel -mno-red-zone
+endif
+
+ZIG_FLAGS := -target $(ZIG_TARGET) -mcpu=$(ZIG_CPU) $(ZIG_ARCHFLAGS) \
+	-O ReleaseSmall -fno-PIC -fno-stack-check -fno-stack-protector \
+	-fno-unwind-tables -fno-builtin -fno-strip
+
+# Regra do objeto Zig no formato do próprio Kbuild (cmd_* + if_changed):
+#   * if_changed grava .zigcalc_zig.o.cmd com o comando usado; o modpost exige
+#     esse arquivo para todo objeto que compõe o módulo;
+#   * se as flags mudarem, o objeto é recompilado; FORCE faz a regra ser sempre
+#     avaliada, e o if_changed decide se precisa rodar.
+# O cache local do Zig fica explicitamente na pasta do módulo, para não
+# depender do diretório corrente do Kbuild nem do cache global de quem roda o
+# make.
+ZIG_CACHE := --cache-dir $(obj)/.zig-cache
+
+# Garantia de que o objeto Zig não tem caminho de panic: com `no_panic`, uma
+# verificação de segurança que o compilador tivesse emitido apareceria como a
+# instrução ud2 (@trap), que dentro do kernel é um Oops. Se houver alguma, o
+# objeto é apagado e o build falha.
+check_ud2 = if $(OBJDUMP) -d $@ | grep -Eq '[[:space:]]ud2([[:space:]]|$$)'; then \
+		echo "ZIG: $@ contém ud2 (caminho de @trap/panic)" >&2; rm -f $@; exit 1; fi
+
+# ---------------------------------------------------------------------------
+# Mitigação de Retbleed/SRSO (return thunks)
+# ---------------------------------------------------------------------------
+# Com CONFIG_MITIGATION_RETHUNK, o kernel compila todo o C com
+# -mfunction-return=thunk-extern: cada `ret` vira `jmp __x86_return_thunk`, e o
+# objtool registra esses pontos na seção .return_sites, que o kernel ajusta na
+# carga do módulo (apply_returns). O objtool, que no 6.18 roda sobre o zigcalc.o
+# já ligado (C + Zig), avisa "'naked' return found in MITIGATION_RETHUNK build"
+# para cada `ret` que não segue essa regra.
+#
+# O Zig 0.16.0 não tem opção equivalente. Contorno: pedir ao Zig o ASSEMBLY
+# (-femit-asm), trocar cada `ret` por `jmp __x86_return_thunk` (a mesma
+# instrução que o gcc gera) e montar o resultado. O código continua sendo 100%
+# gerado pelo Zig; só a instrução de retorno é reescrita.
+#
+#   zigcalc.zig --ZIG--> zigcalc_zig.s --RETHUNK (sed)--> zigcalc_zig_rethunk.s --AS--> zigcalc_zig.o
+#
+# Sem CONFIG_MITIGATION_RETHUNK (ou fora de x86_64), o objeto sai direto do Zig.
+ifeq ($(CONFIG_MITIGATION_RETHUNK)$(CONFIG_X86_64),yy)
+
+quiet_cmd_zig_asm = ZIG     $@
+      cmd_zig_asm = $(ZIG) build-obj $(ZIG_FLAGS) $(ZIG_CACHE) \
+		-fno-emit-bin -femit-asm=$@ $<
+
+# Troca só linhas que são exatamente `ret` (o Zig emite sintaxe Intel). O passo
+# falha se o assembly não tiver nenhum `ret`, ou se sobrar algum depois da
+# troca, para não esconder uma mudança de formato do compilador.
+# Cuidado com o shell: o Kbuild roda os comandos com `set -e`, mas o `set -e`
+# não interrompe quando falha um comando que não é o último de uma lista
+# `a && b`, nem um comando precedido de `!`. Por isso cada verificação é um
+# `if ...; then ...; exit 1; fi` explícito, e o arquivo antigo é apagado antes.
+quiet_cmd_rethunk = RETHUNK $@
+      cmd_rethunk = rm -f $@; \
+		if ! grep -Eq '^[[:space:]]+ret[[:space:]]*$$' $<; then \
+			echo "RETHUNK: nenhum ret em $<" >&2; exit 1; fi; \
+		sed -E 's/^([[:space:]]+)ret[[:space:]]*$$/\1jmp\t__x86_return_thunk/' $< > $@; \
+		if grep -Eq '^[[:space:]]+ret([[:space:]]|$$)' $@; then \
+			echo "RETHUNK: sobrou ret em $@" >&2; rm -f $@; exit 1; fi
+
+# Monta com o assembler do LLVM embutido no Zig (o mesmo que gerou o texto).
+quiet_cmd_zig_as = AS      $@
+      cmd_zig_as = $(ZIG) cc -target $(ZIG_TARGET) -c -o $@ $<; $(check_ud2)
+
+$(obj)/zigcalc_zig.s: $(src)/zigcalc.zig $(src)/zigcalc_abi.zig FORCE
+	$(call if_changed,zig_asm)
+
+$(obj)/zigcalc_zig_rethunk.s: $(obj)/zigcalc_zig.s FORCE
+	$(call if_changed,rethunk)
+
+$(obj)/zigcalc_zig.o: $(obj)/zigcalc_zig_rethunk.s FORCE
+	$(call if_changed,zig_as)
+
+targets += zigcalc_zig.s zigcalc_zig_rethunk.s
+
+else
+
+quiet_cmd_zig = ZIG     $@
+      cmd_zig = $(ZIG) build-obj $(ZIG_FLAGS) $(ZIG_CACHE) -femit-bin=$@ $<; $(check_ud2)
+
+$(obj)/zigcalc_zig.o: $(src)/zigcalc.zig $(src)/zigcalc_abi.zig FORCE
+	$(call if_changed,zig)
+
+endif
+
+targets += zigcalc_zig.o
+
+clean-files := .zig-cache zigcalc_zig.s zigcalc_zig_rethunk.s

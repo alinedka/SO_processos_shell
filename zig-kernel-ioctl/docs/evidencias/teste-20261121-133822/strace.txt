@@ -1,0 +1,4 @@
+openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x1, 0xc), 0x7ffe3cf8a858) = 0
+close(3)                                = 0
++++ exited with 0 +++

@@ -1,0 +1,156 @@
+
+== Ambiente ==
+  data:    Sat Nov 21 13:17:54 -03 2026
+  kernel:  6.18.64-0-virt (x86_64)
+  zig:     0.16.0
+  módulo:  vermagic 6.18.64-0-virt SMP preempt mod_unload modversions 
+  módulo já carregado; removendo antes de começar
+
+== 1. Carregamento do módulo (insmod) ==
+  [OK]    insmod ./zigcalc.ko
+
+== 2. Consulta com lsmod ==
+    zigcalc                16384  0
+  [OK]    zigcalc aparece no lsmod
+    filename:       /home/aline/zig-kernel-ioctl/zigcalc.ko
+    version:        1.0
+    description:    Calculadora em Zig 0.16.0 exposta por /dev/zigcalc via ioctl
+    author:         Aline, Guilherme e Mateus
+    license:        GPL
+    srcversion:     70A50C22B3DD6131154EE6E
+    depends:        
+    name:           zigcalc
+    retpoline:      Y
+    vermagic:       6.18.64-0-virt SMP preempt mod_unload modversions 
+
+== 3. Verificação de /dev/zigcalc ==
+    crw-rw----    1 root     root      245,   0 Nov 21 13:17 /dev/zigcalc
+    245 zigcalc (em /proc/devices: major nome)
+  [OK]    /dev/zigcalc existe e é dispositivo de caractere
+
+== 4. Operações ==
+  $ zigcalc soma 10 20
+    Resultado: 30
+  [OK]    soma 10 20
+  $ zigcalc sub 50 15
+    Resultado: 35
+  [OK]    sub 50 15
+  $ zigcalc mult 7 8
+    Resultado: 56
+  [OK]    mult 7 8
+  $ zigcalc div 100 4
+    Resultado: 25
+  [OK]    div 100 4
+  $ zigcalc soma -30 20
+    Resultado: -10
+  [OK]    soma com negativos
+  $ zigcalc mult -3 -4
+    Resultado: 12
+  [OK]    mult com negativos
+  $ zigcalc div -7 2
+    Resultado: -3
+  [OK]    div trunca p/ zero
+  $ zigcalc soma 2147483646 1
+    Resultado: 2147483647
+  [OK]    limite máximo
+  $ zigcalc sub -2147483647 1
+    Resultado: -2147483648
+  [OK]    limite mínimo
+
+== 5. Divisão por zero (-EDOM) ==
+  $ zigcalc div 10 0
+    Erro: divisão por zero
+  [OK]    div 10 0
+  $ zigcalc div 0 0
+    Erro: divisão por zero
+  [OK]    div 0 0
+
+== 6. Comando desconhecido (-ENOTTY) ==
+  $ zigcalc-sonda cmd-invalido
+    OK: cmd-invalido cmd=0xc00c7a63 arg=0x7ffee4d433ec -> NOTTY (esperado NOTTY)
+  [OK]    nr de comando inexistente
+  $ zigcalc-sonda tamanho-errado
+    OK: tamanho-errado cmd=0xc0087a01 arg=0x7ffc8f1b4b6c -> NOTTY (esperado NOTTY)
+  [OK]    tamanho de struct diferente
+  $ zigcalc-sonda tipo-errado
+    OK: tipo-errado cmd=0xc00c5101 arg=0x7fffeb05d0dc -> NOTTY (esperado NOTTY)
+  [OK]    número mágico diferente
+
+== 7. Transbordamento aritmético (-ERANGE) ==
+  $ zigcalc soma 2147483647 1
+    Erro: transbordamento aritmético (o resultado não cabe em int32)
+  [OK]    soma INT_MAX + 1
+  $ zigcalc soma -2147483648 -1
+    Erro: transbordamento aritmético (o resultado não cabe em int32)
+  [OK]    soma INT_MIN + -1
+  $ zigcalc sub -2147483648 1
+    Erro: transbordamento aritmético (o resultado não cabe em int32)
+  [OK]    sub INT_MIN - 1
+  $ zigcalc mult 65536 65536
+    Erro: transbordamento aritmético (o resultado não cabe em int32)
+  [OK]    mult 65536 * 65536
+  $ zigcalc div -2147483648 -1
+    Erro: transbordamento aritmético (o resultado não cabe em int32)
+  [OK]    div INT_MIN / -1
+
+== 8. Ponteiro de usuário inválido (-EFAULT) ==
+  $ zigcalc-sonda ponteiro-nulo
+    OK: ponteiro-nulo cmd=0xc00c7a01 arg=0x0 -> FAULT (esperado FAULT)
+  [OK]    arg = NULL
+  $ zigcalc-sonda ponteiro-kernel
+    OK: ponteiro-kernel cmd=0xc00c7a01 arg=0xffff888000000000 -> FAULT (esperado FAULT)
+  [OK]    arg = endereço do kernel
+
+== 9. Execução simultânea de clientes ==
+  [OK]    50 processos simultâneos, todos corretos
+  $ zigcalc-sonda concorrente 16 20000
+    OK: concorrente 16 threads x 20000 ioctls no mesmo fd = 320000 requisições, 0 erros
+  [OK]    16 threads x 20000 ioctls no mesmo fd
+
+== 10. strace do cliente ==
+    openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+    ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x1, 0xc), 0x7fffa9c07558) = 0
+  [OK]    strace mostra openat em /dev/zigcalc e ioctl
+
+== 11. Descarregamento do módulo (rmmod) ==
+  [OK]    rmmod zigcalc
+  [OK]    módulo saiu do lsmod
+  [OK]    /dev/zigcalc removido
+  [OK]    major liberado em /proc/devices
+  $ zigcalc soma 1 2
+    Erro: /dev/zigcalc não existe (o módulo zigcalc está carregado?)
+  [OK]    cliente sem módulo carregado
+
+== 12. Verificação do dmesg ==
+    [  208.420722] zigcalc-teste-20261121-131754 inicio
+    [  208.422817] zigcalc: carregado: /dev/zigcalc major=245 minor=0 (operações em Zig)
+    [  208.436237] zigcalc: pid 4229: cmd 0xc00c7a01 a=10 b=20 -> resultado=30
+    [  208.439366] zigcalc: pid 4242: cmd 0xc00c7a02 a=50 b=15 -> resultado=35
+    [  208.442723] zigcalc: pid 4255: cmd 0xc00c7a03 a=7 b=8 -> resultado=56
+    [  208.446071] zigcalc: pid 4268: cmd 0xc00c7a04 a=100 b=4 -> resultado=25
+    [  208.449209] zigcalc: pid 4281: cmd 0xc00c7a01 a=-30 b=20 -> resultado=-10
+    [  208.452360] zigcalc: pid 4294: cmd 0xc00c7a03 a=-3 b=-4 -> resultado=12
+    [  208.455848] zigcalc: pid 4307: cmd 0xc00c7a04 a=-7 b=2 -> resultado=-3
+    [  208.459009] zigcalc: pid 4320: cmd 0xc00c7a01 a=2147483646 b=1 -> resultado=2147483647
+    [  208.462335] zigcalc: pid 4333: cmd 0xc00c7a02 a=-2147483647 b=1 -> resultado=-2147483648
+    [  208.466487] zigcalc: pid 4350: cmd 0xc00c7a04 a=10 b=0 -> erro -33
+    [  208.469552] zigcalc: pid 4363: cmd 0xc00c7a04 a=0 b=0 -> erro -33
+    [  208.473834] zigcalc: pid 4380: comando desconhecido 0xc00c7a63 -> -ENOTTY
+    [  208.476954] zigcalc: pid 4393: comando desconhecido 0xc0087a01 -> -ENOTTY
+    [  208.480367] zigcalc: pid 4406: comando desconhecido 0xc00c5101 -> -ENOTTY
+    [  208.484436] zigcalc: pid 4423: cmd 0xc00c7a01 a=2147483647 b=1 -> erro -34
+    [  208.487631] zigcalc: pid 4436: cmd 0xc00c7a01 a=-2147483648 b=-1 -> erro -34
+    [  208.490629] zigcalc: pid 4449: cmd 0xc00c7a02 a=-2147483648 b=1 -> erro -34
+    [  208.493876] zigcalc: pid 4462: cmd 0xc00c7a03 a=65536 b=65536 -> erro -34
+    [  208.496929] zigcalc: pid 4475: cmd 0xc00c7a04 a=-2147483648 b=-1 -> erro -34
+    [  208.501051] zigcalc: pid 4492: ponteiro de usuário inválido 0000000000000000 -> -EFAULT
+    [  208.504273] zigcalc: pid 4505: ponteiro de usuário inválido ffff888000000000 -> -EFAULT
+    [  208.508278] zigcalc: pid 4522: cmd 0xc00c7a03 a=1 b=1000 -> resultado=1000
+    [  208.593836] zigcalc: descarregado: 320060 operações concluídas com sucesso
+  [OK]    dmesg sem BUG/Oops/WARNING/Call Trace
+  [OK]    dmesg registra carga e descarga
+
+== Resumo ==
+  passaram: 34
+  falharam: 0
+  evidências: /home/aline/zig-kernel-ioctl/docs/evidencias/teste-20261121-131754

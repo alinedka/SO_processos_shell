@@ -1,0 +1,21 @@
+$ zig version
+0.16.0
+
+$ make cliente
+zig build -Doptimize=ReleaseSafe --prefix /home/aline/zig-kernel-ioctl/zig-out
+cp /home/aline/zig-kernel-ioctl/zig-out/bin/zigcalc /home/aline/zig-kernel-ioctl/zigcalc
+cp /home/aline/zig-kernel-ioctl/zig-out/bin/zigcalc-sonda /home/aline/zig-kernel-ioctl/zigcalc-sonda
+(código de saída: 0)
+
+$ ls -l zigcalc zigcalc-sonda
+-rwxr-xr-x    1 aline    aline      3810240 Nov 21 13:17 zigcalc
+-rwxr-xr-x    1 aline    aline      3790416 Nov 21 13:17 zigcalc-sonda
+
+$ make unit
+zig build test --summary all
+Build Summary: 3/3 steps succeeded; 10/10 tests passed
+test success
++- run test 10 pass (10 total) 6ms MaxRSS:4M
+   +- compile test Debug native cached 35ms MaxRSS:62M
+
+(código de saída: 0)

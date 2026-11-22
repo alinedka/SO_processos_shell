@@ -1,0 +1,25 @@
+[  208.420722] zigcalc-teste-20261121-131754 inicio
+[  208.422817] zigcalc: carregado: /dev/zigcalc major=245 minor=0 (operações em Zig)
+[  208.436237] zigcalc: pid 4229: cmd 0xc00c7a01 a=10 b=20 -> resultado=30
+[  208.439366] zigcalc: pid 4242: cmd 0xc00c7a02 a=50 b=15 -> resultado=35
+[  208.442723] zigcalc: pid 4255: cmd 0xc00c7a03 a=7 b=8 -> resultado=56
+[  208.446071] zigcalc: pid 4268: cmd 0xc00c7a04 a=100 b=4 -> resultado=25
+[  208.449209] zigcalc: pid 4281: cmd 0xc00c7a01 a=-30 b=20 -> resultado=-10
+[  208.452360] zigcalc: pid 4294: cmd 0xc00c7a03 a=-3 b=-4 -> resultado=12
+[  208.455848] zigcalc: pid 4307: cmd 0xc00c7a04 a=-7 b=2 -> resultado=-3
+[  208.459009] zigcalc: pid 4320: cmd 0xc00c7a01 a=2147483646 b=1 -> resultado=2147483647
+[  208.462335] zigcalc: pid 4333: cmd 0xc00c7a02 a=-2147483647 b=1 -> resultado=-2147483648
+[  208.466487] zigcalc: pid 4350: cmd 0xc00c7a04 a=10 b=0 -> erro -33
+[  208.469552] zigcalc: pid 4363: cmd 0xc00c7a04 a=0 b=0 -> erro -33
+[  208.473834] zigcalc: pid 4380: comando desconhecido 0xc00c7a63 -> -ENOTTY
+[  208.476954] zigcalc: pid 4393: comando desconhecido 0xc0087a01 -> -ENOTTY
+[  208.480367] zigcalc: pid 4406: comando desconhecido 0xc00c5101 -> -ENOTTY
+[  208.484436] zigcalc: pid 4423: cmd 0xc00c7a01 a=2147483647 b=1 -> erro -34
+[  208.487631] zigcalc: pid 4436: cmd 0xc00c7a01 a=-2147483648 b=-1 -> erro -34
+[  208.490629] zigcalc: pid 4449: cmd 0xc00c7a02 a=-2147483648 b=1 -> erro -34
+[  208.493876] zigcalc: pid 4462: cmd 0xc00c7a03 a=65536 b=65536 -> erro -34
+[  208.496929] zigcalc: pid 4475: cmd 0xc00c7a04 a=-2147483648 b=-1 -> erro -34
+[  208.501051] zigcalc: pid 4492: ponteiro de usuário inválido 0000000000000000 -> -EFAULT
+[  208.504273] zigcalc: pid 4505: ponteiro de usuário inválido ffff888000000000 -> -EFAULT
+[  208.508278] zigcalc: pid 4522: cmd 0xc00c7a03 a=1 b=1000 -> resultado=1000
+[  208.593836] zigcalc: descarregado: 320060 operações concluídas com sucesso

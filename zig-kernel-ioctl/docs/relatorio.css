@@ -1,0 +1,75 @@
+/* Estilo do relatório (HTML gerado pelo pandoc e impresso em PDF). */
+@page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+
+html { font-size: 10.5pt; }
+body {
+  font-family: "Segoe UI", "DejaVu Sans", Arial, sans-serif;
+  line-height: 1.45;
+  color: #1a1a1a;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  text-align: justify;
+  hyphens: auto;
+}
+
+header#title-block-header {
+  text-align: center;
+  margin: 40mm 0 18mm 0;
+  page-break-after: always;
+}
+header .title { font-size: 22pt; line-height: 1.2; margin-bottom: 6mm; }
+header .subtitle { font-size: 13pt; color: #444; margin-bottom: 14mm; }
+header .author, header .date { font-size: 12pt; margin: 2mm 0; }
+
+nav#TOC { page-break-after: always; }
+nav#TOC > ul { padding-left: 0; }
+nav#TOC ul { list-style: none; }
+nav#TOC li { margin: 1mm 0; }
+nav#TOC a { color: #1a1a1a; text-decoration: none; }
+nav#TOC::before { content: "Sumário"; display: block; font-size: 16pt; font-weight: 600; margin-bottom: 5mm; }
+
+h1 { font-size: 16pt; margin-top: 10mm; border-bottom: 1px solid #bbb; padding-bottom: 1.5mm; page-break-after: avoid; }
+h1:not(:first-of-type) { page-break-before: always; }
+h2 { font-size: 13pt; margin-top: 7mm; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin-top: 5mm; page-break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+p strong:first-child { color: #000; }
+
+code {
+  font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+  font-size: 0.88em;
+  background: #f2f2f2;
+  padding: 0 0.2em;
+  border-radius: 2px;
+}
+pre {
+  background: #f6f6f6;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  padding: 2.5mm 3mm;
+  font-size: 8.3pt;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  page-break-inside: avoid;
+  text-align: left;
+}
+pre code { background: none; padding: 0; font-size: 1em; }
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 3mm 0;
+  font-size: 9pt;
+  page-break-inside: avoid;
+  text-align: left;
+}
+th, td { border: 1px solid #ccc; padding: 1.2mm 2mm; vertical-align: top; }
+th { background: #eee; }
+
+figure { margin: 4mm 0; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; border: 1px solid #999; }
+figcaption { font-size: 9pt; color: #444; margin-top: 1.5mm; }
+
+a { color: #1a4d8f; word-break: break-all; }

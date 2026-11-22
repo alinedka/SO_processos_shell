@@ -1,0 +1,11 @@
+# Tudo é compilado/executado na VM Linux: forçar LF mesmo vindo do Windows.
+*.zig    text eol=lf
+*.zon    text eol=lf
+*.c      text eol=lf
+*.h      text eol=lf
+*.sh     text eol=lf
+*.md     text eol=lf
+Makefile text eol=lf
+Kbuild   text eol=lf
+*.pdf    binary
+*.png    binary

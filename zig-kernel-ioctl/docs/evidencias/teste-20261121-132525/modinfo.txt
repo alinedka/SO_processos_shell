@@ -1,0 +1,10 @@
+filename:       /home/aline/zig-kernel-ioctl/zigcalc.ko
+version:        1.0
+description:    Calculadora em Zig 0.16.0 exposta por /dev/zigcalc via ioctl
+author:         Aline, Guilherme e Mateus
+license:        GPL
+srcversion:     70A50C22B3DD6131154EE6E
+depends:        
+name:           zigcalc
+retpoline:      Y
+vermagic:       6.18.64-0-virt SMP preempt mod_unload modversions 

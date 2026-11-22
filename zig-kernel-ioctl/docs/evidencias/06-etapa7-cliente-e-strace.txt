@@ -1,0 +1,152 @@
+$ ./zigcalc soma 10 20
+Resultado: 30
+(código de saída: 0)
+
+$ ./zigcalc sub 50 15
+Resultado: 35
+(código de saída: 0)
+
+$ ./zigcalc mult 7 8
+Resultado: 56
+(código de saída: 0)
+
+$ ./zigcalc div 100 4
+Resultado: 25
+(código de saída: 0)
+
+$ ./zigcalc div 10 0
+Erro: divisão por zero
+(código de saída: 1)
+
+$ ./zigcalc soma 2147483647 1
+Erro: transbordamento aritmético (o resultado não cabe em int32)
+(código de saída: 1)
+
+$ ./zigcalc div -2147483648 -1
+Erro: transbordamento aritmético (o resultado não cabe em int32)
+(código de saída: 1)
+
+$ ./zigcalc pot 2 3
+Erro: operação desconhecida 'pot'
+Uso: zigcalc <operação> <a> <b>
+
+Operações (executadas no kernel, via ioctl em /dev/zigcalc):
+  soma   a + b
+  sub    a - b
+  mult   a * b
+  div    a / b   (quociente inteiro)
+
+a e b são inteiros de 32 bits com sinal.
+(código de saída: 2)
+
+$ ./zigcalc soma 10 abc
+Erro: operando 'abc' não é um número inteiro
+(código de saída: 2)
+
+$ strace -e trace=openat,ioctl,close ./zigcalc soma 10 20
+openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x1, 0xc), 0x7fffaf0506a8) = 0
+close(3)                                = 0
+Resultado: 30
++++ exited with 0 +++
+(código de saída: 0)
+
+$ strace -e trace=openat,ioctl,close ./zigcalc div 10 0
+openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x4, 0xc), 0x7ffe7cbdad18) = -1 EDOM (Domain error)
+close(3)                                = 0
+Erro: divisão por zero
++++ exited with 1 +++
+(código de saída: 1)
+
+$ strace -e trace=openat,ioctl,close ./zigcalc mult 65536 65536
+openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x3, 0xc), 0x7fffea870438) = -1 ERANGE (Result not representable)
+close(3)                                = 0
+Erro: transbordamento aritmético (o resultado não cabe em int32)
++++ exited with 1 +++
+(código de saída: 1)
+
+$ strace -e trace=openat,ioctl,close ./zigcalc-sonda cmd-invalido
+openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x63, 0xc), 0x7ffe5d9aa10c) = -1 ENOTTY (Not a tty)
+close(3)                                = 0
+OK: cmd-invalido cmd=0xc00c7a63 arg=0x7ffe5d9aa10c -> NOTTY (esperado NOTTY)
++++ exited with 0 +++
+(código de saída: 0)
+
+$ strace -e trace=openat,ioctl,close ./zigcalc-sonda ponteiro-nulo
+openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x1, 0xc), 0) = -1 EFAULT (Bad address)
+close(3)                                = 0
+OK: ponteiro-nulo cmd=0xc00c7a01 arg=0x0 -> FAULT (esperado FAULT)
++++ exited with 0 +++
+(código de saída: 0)
+
+$ strace -f -e trace=all ./zigcalc soma 10 20
+execve("./zigcalc", ["./zigcalc", "soma", "10", "20"], 0x7ffdc5af19b0 /* 11 vars */) = 0
+mmap(NULL, 262207, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb9773c6000
+arch_prctl(ARCH_SET_FS, 0x7fb977406018) = 0
+prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0
+prlimit64(0, RLIMIT_STACK, {rlim_cur=16384*1024, rlim_max=RLIM64_INFINITY}, NULL) = 0
+sigaltstack({ss_sp=0x7fb9773c6015, ss_flags=0, ss_size=262144}, NULL) = 0
+rt_sigaction(SIGSEGV, {sa_handler=0x107de60, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_RESETHAND|SA_SIGINFO, sa_restorer=0x1029c80}, NULL, 8) = 0
+rt_sigaction(SIGILL, {sa_handler=0x107de60, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_RESETHAND|SA_SIGINFO, sa_restorer=0x1029c80}, NULL, 8) = 0
+rt_sigaction(SIGBUS, {sa_handler=0x107de60, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_RESETHAND|SA_SIGINFO, sa_restorer=0x1029c80}, NULL, 8) = 0
+rt_sigaction(SIGFPE, {sa_handler=0x107de60, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_RESETHAND|SA_SIGINFO, sa_restorer=0x1029c80}, NULL, 8) = 0
+sched_getaffinity(0, 128, [0 1])        = 32
+rt_sigaction(SIGIO, {sa_handler=0x107c290, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x1029c80}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+rt_sigaction(SIGPIPE, {sa_handler=0x107c290, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x1029c80}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+mmap(NULL, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb977387000
+munmap(0x7fb977387000, 102400)          = 0
+munmap(0x7fb9773c0000, 24576)           = 0
+mmap(0x7fb977361000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb977361000
+munmap(0x7fb977361000, 126976)          = 0
+mmap(0x7fb977341000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb977341000
+munmap(0x7fb977341000, 126976)          = 0
+mmap(0x7fb977321000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb977321000
+munmap(0x7fb977321000, 126976)          = 0
+mmap(0x7fb977301000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb977301000
+munmap(0x7fb977301000, 126976)          = 0
+mmap(0x7fb9772e1000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb9772e1000
+munmap(0x7fb9772e1000, 126976)          = 0
+mmap(0x7fb9772c1000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb9772c1000
+munmap(0x7fb9772c1000, 126976)          = 0
+mmap(0x7fb9772a1000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb9772a1000
+munmap(0x7fb9772a1000, 126976)          = 0
+mmap(0x7fb977281000, 258048, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb977281000
+munmap(0x7fb977281000, 126976)          = 0
+munmap(0x7fb977380000, 131072)          = 0
+mmap(0x7fb97729f000, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fb97729f000
+openat(AT_FDCWD, "/dev/zigcalc", O_RDWR|O_CLOEXEC) = 3
+ioctl(3, _IOC(_IOC_READ|_IOC_WRITE, 0x7a, 0x1, 0xc), 0x7ffc1e39fbc8) = 0
+close(3)                                = 0
+writev(1, [{iov_base="Resultado: 30\n", iov_len=14}], 1Resultado: 30
+) = 14
+exit_group(0)                           = ?
++++ exited with 0 +++
+(código de saída: 0)
+
+$ su aline -c "./zigcalc soma 1 2"
+Erro: sem permissão para abrir /dev/zigcalc
+(código de saída: 3)
+
+$ dmesg | grep zigcalc | tail -n 20
+[  175.128615] zigcalc: loading out-of-tree module taints kernel.
+[  175.128619] zigcalc: module verification failed: signature and/or required key missing - tainting kernel
+[  175.128857] zigcalc: carregado: /dev/zigcalc major=245 minor=0 (operações em Zig)
+[  197.253402] zigcalc: pid 4116: cmd 0xc00c7a01 a=10 b=20 -> resultado=30
+[  197.254137] zigcalc: pid 4117: cmd 0xc00c7a02 a=50 b=15 -> resultado=35
+[  197.254877] zigcalc: pid 4118: cmd 0xc00c7a03 a=7 b=8 -> resultado=56
+[  197.255641] zigcalc: pid 4119: cmd 0xc00c7a04 a=100 b=4 -> resultado=25
+[  197.256579] zigcalc: pid 4120: cmd 0xc00c7a04 a=10 b=0 -> erro -33
+[  197.257307] zigcalc: pid 4121: cmd 0xc00c7a01 a=2147483647 b=1 -> erro -34
+[  197.258053] zigcalc: pid 4122: cmd 0xc00c7a04 a=-2147483648 b=-1 -> erro -34
+[  197.263946] zigcalc: pid 4127: cmd 0xc00c7a01 a=10 b=20 -> resultado=30
+[  197.268740] zigcalc: pid 4130: cmd 0xc00c7a04 a=10 b=0 -> erro -33
+[  197.273792] zigcalc: pid 4133: cmd 0xc00c7a03 a=65536 b=65536 -> erro -34
+[  197.278375] zigcalc: pid 4136: comando desconhecido 0xc00c7a63 -> -ENOTTY
+[  197.283525] zigcalc: pid 4139: ponteiro de usuário inválido 0000000000000000 -> -EFAULT
+[  197.295208] zigcalc: pid 4142: cmd 0xc00c7a01 a=10 b=20 -> resultado=30
+(código de saída: 0)
+

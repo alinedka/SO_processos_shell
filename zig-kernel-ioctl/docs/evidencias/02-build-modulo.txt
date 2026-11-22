@@ -1,0 +1,71 @@
+$ make
+make -C /lib/modules/6.18.64-0-virt/build M=/home/aline/zig-kernel-ioctl/kernel ZIG=zig modules
+make[1]: Entering directory '/usr/src/linux-headers-6.18.64-0-virt'
+make[2]: Entering directory '/home/aline/zig-kernel-ioctl/kernel'
+  CC [M]  zigcalc_glue.o
+  ZIG     zigcalc_zig.s
+  RETHUNK zigcalc_zig_rethunk.s
+  AS      zigcalc_zig.o
+  LD [M]  zigcalc.o
+  MODPOST Module.symvers
+  CC [M]  zigcalc.mod.o
+  CC [M]  .module-common.o
+  LD [M]  zigcalc.ko
+  BTF [M] zigcalc.ko
+Skipping BTF generation for zigcalc.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/home/aline/zig-kernel-ioctl/kernel'
+make[1]: Leaving directory '/usr/src/linux-headers-6.18.64-0-virt'
+cp /home/aline/zig-kernel-ioctl/kernel/zigcalc.ko /home/aline/zig-kernel-ioctl/zigcalc.ko
+zig build -Doptimize=ReleaseSafe --prefix /home/aline/zig-kernel-ioctl/zig-out
+cp /home/aline/zig-kernel-ioctl/zig-out/bin/zigcalc /home/aline/zig-kernel-ioctl/zigcalc
+cp /home/aline/zig-kernel-ioctl/zig-out/bin/zigcalc-sonda /home/aline/zig-kernel-ioctl/zigcalc-sonda
+
+$ objdump -d kernel/zigcalc_zig.o | grep -c ud2      # nenhum caminho de @trap/panic
+0
+
+$ objdump -dr --no-show-raw-insn kernel/zigcalc_zig.o | grep -E "^[0-9a-f]+ <|__x86_return_thunk|\sret"
+0000000000000000 <zig_executar>:
+			bb: R_X86_64_PLT32	__x86_return_thunk-0x4
+00000000000000e2 <zigcalc.identificar>:
+			102: R_X86_64_PLT32	__x86_return_thunk-0x4
+0000000000000106 <zig_comando_valido>:
+			12a: R_X86_64_PLT32	__x86_return_thunk-0x4
+
+$ grep -nE "^\s+(ret|jmp\s+__x86_return_thunk)" kernel/zigcalc_zig.s kernel/zigcalc_zig_rethunk.s
+kernel/zigcalc_zig.s:156:	ret
+kernel/zigcalc_zig.s:212:	ret
+kernel/zigcalc_zig.s:247:	ret
+kernel/zigcalc_zig_rethunk.s:156:	jmp	__x86_return_thunk
+kernel/zigcalc_zig_rethunk.s:212:	jmp	__x86_return_thunk
+kernel/zigcalc_zig_rethunk.s:247:	jmp	__x86_return_thunk
+
+$ objdump -r -j .return_sites kernel/zigcalc.o
+
+kernel/zigcalc.o:     file format elf64-x86-64
+
+RELOCATION RECORDS FOR [.return_sites]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_PC32     .text+0x0000000000000025
+0000000000000004 R_X86_64_PC32     .text+0x000000000000010e
+0000000000000008 R_X86_64_PC32     .text+0x00000000000001ae
+000000000000000c R_X86_64_PC32     .text+0x00000000000001dc
+0000000000000010 R_X86_64_PC32     .text+0x000000000000020e
+0000000000000014 R_X86_64_PC32     .text+0x000000000000023c
+0000000000000018 R_X86_64_PC32     .text+0x00000000000002fe
+000000000000001c R_X86_64_PC32     .text+0x0000000000000345
+0000000000000020 R_X86_64_PC32     .text+0x000000000000036d
+0000000000000024 R_X86_64_PC32     .init.text+0x0000000000000289
+
+
+$ nm kernel/zigcalc.ko | grep -E "zig_|identificar|return_thunk"
+                 U __x86_return_thunk
+000000000000034a T zig_comando_valido
+0000000000000244 T zig_executar
+0000000000000326 t zigcalc.identificar
+000000000000034a t zigcalc.zig_comando_valido
+0000000000000244 t zigcalc.zig_executar
+
+$ cat kernel/.zigcalc_zig.o.cmd kernel/.zigcalc_zig_rethunk.s.cmd kernel/.zigcalc_zig.s.cmd
+savedcmd_zigcalc_zig.o := zig cc -target x86_64-freestanding-none -c -o zigcalc_zig.o zigcalc_zig_rethunk.s; if objdump -d zigcalc_zig.o | grep -Eq '[[:space:]]ud2([[:space:]]|$$)'; then echo "ZIG: zigcalc_zig.o contém ud2 (caminho de @trap/panic)" >&2; rm -f zigcalc_zig.o; exit 1; fi
+savedcmd_zigcalc_zig_rethunk.s := rm -f zigcalc_zig_rethunk.s; if ! grep -Eq '^[[:space:]]+ret[[:space:]]*$$' zigcalc_zig.s; then echo "RETHUNK: nenhum ret em zigcalc_zig.s" >&2; exit 1; fi; sed -E 's/^([[:space:]]+)ret[[:space:]]*$$/\1jmp\t__x86_return_thunk/' zigcalc_zig.s > zigcalc_zig_rethunk.s; if grep -Eq '^[[:space:]]+ret([[:space:]]|$$)' zigcalc_zig_rethunk.s; then echo "RETHUNK: sobrou ret em zigcalc_zig_rethunk.s" >&2; rm -f zigcalc_zig_rethunk.s; exit 1; fi
+savedcmd_zigcalc_zig.s := zig build-obj -target x86_64-freestanding-none -mcpu=x86_64-mmx-sse-sse2-avx-avx2+soft_float+retpoline+retpoline_external_thunk -mcmodel=kernel -mno-red-zone -O ReleaseSmall -fno-PIC -fno-stack-check -fno-stack-protector -fno-unwind-tables -fno-builtin -fno-strip --cache-dir ./.zig-cache -fno-emit-bin -femit-asm=zigcalc_zig.s zigcalc.zig

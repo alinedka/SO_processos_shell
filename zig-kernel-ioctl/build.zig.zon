@@ -1,0 +1,13 @@
+.{
+    .name = .zigcalc,
+    .version = "1.0.0",
+    .minimum_zig_version = "0.16.0",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "kernel",
+        "client",
+        "tests",
+    },
+    .fingerprint = 0xace84867597a048f,
+}

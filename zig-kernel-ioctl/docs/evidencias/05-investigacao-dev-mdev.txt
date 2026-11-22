@@ -1,0 +1,39 @@
+# mount | grep -E " /dev "
+devtmpfs on /dev type devtmpfs (rw,nosuid,noexec,relatime,size=10240k,nr_inodes=251460,mode=755,inode64)
+
+# rc-status sysinit 2>/dev/null | grep -iE "mdev|udev|hwdrivers|devfs"
+ devfs                                                             [  started  ]
+ mdev                                                              [  started  ]
+ hwdrivers                                                         [  started  ]
+
+# ls -l /sbin/mdev /sbin/mdevd /sbin/udevd 2>/dev/null; cat /proc/sys/kernel/hotplug
+lrwxrwxrwx    1 root     root            12 Nov  4 01:34 /sbin/mdev -> /bin/busybox
+/sbin/mdev
+
+# ps -o pid,args | grep -E "[m]dev|[u]devd"
+ 4096 sh -c run() { echo "# $*"; sh -c "$*" 2>&1; echo; } run "mount | grep -E \" /dev \"" run "rc-status sysinit 2>/dev/null | grep -iE \"mdev|udev|hwdrivers|devfs\"" run "ls -l /sbin/mdev /sbin/mdevd /sbin/udevd 2>/dev/null; cat /proc/sys/kernel/hotplug" run "ps -o pid,args | grep -E \"[m]dev|[u]devd\"" run "grep -vE \"^#|^$\" /etc/mdev.conf | head -20" run "grep -E \"^\\$?\.\*|^-?\\$?MODALIAS|^\.\*\" /etc/mdev.conf"
+
+# grep -vE "^#|^$" /etc/mdev.conf | head -20
+$MODALIAS=.*	root:root	0660	@modprobe -q -b "$MODALIAS"
+null	root:root 0666	@chmod 666 $MDEV
+zero	root:root 0666
+full	root:root 0666
+random	root:root 0666
+urandom	root:root 0444
+hwrandom root:root 0660
+console root:tty 0600
+fb0	root:video 0660 @modprobe -q -b fbcon
+fd0	root:floppy 0660
+kmem	root:kmem 0640
+mem	root:kmem 0640
+port	root:kmem 0640
+ptmx	root:tty 0666
+kvm		root:kvm 0666
+ram([0-9]+)	root:disk 0660 >rd/%1
+loop([0-9]+)	root:disk 0660 >loop/%1
+dasd.*		root:disk 0660 */lib/mdev/persistent-storage
+mmcblk.*	root:disk 0660 */lib/mdev/persistent-storage
+nbd.*		root:disk 0660 */lib/mdev/persistent-storage
+
+# grep -E "^\0\.\*|^-?\0MODALIAS|^\.\*" /etc/mdev.conf
+

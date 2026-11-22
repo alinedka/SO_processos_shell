@@ -1,0 +1,36 @@
+# diff -u /etc/mdev.conf.orig /etc/mdev.conf
+--- /etc/mdev.conf.orig
++++ /etc/mdev.conf
+@@ -6,6 +6,7 @@
+ # Syntax: %s %d:%d %s
+ # devices user:group mode
+ 
++zigcalc	root:root 0666
+ $MODALIAS=.*	root:root	0660	@modprobe -q -b "$MODALIAS"
+ 
+ # null does already exist; therefore ownership has to be changed with command
+(código de saída: 1)
+
+# insmod /home/aline/zig-kernel-ioctl/zigcalc.ko
+(código de saída: 0)
+
+# ls -l /dev/zigcalc
+crw-rw-rw-    1 root     root      245,   0 Nov 21 13:24 /dev/zigcalc
+(código de saída: 0)
+
+# su aline -c '/home/aline/zig-kernel-ioctl/zigcalc soma 10 20'
+Resultado: 30
+(código de saída: 0)
+
+# su -s /bin/sh nobody -c 'id; /home/aline/zig-kernel-ioctl/zigcalc div 100 4'
+uid=65534(nobody) gid=65534(nobody) groups=65534(nobody)
+Resultado: 25
+(código de saída: 0)
+
+# su -s /bin/sh nobody -c '/home/aline/zig-kernel-ioctl/zigcalc div 10 0'
+Erro: divisão por zero
+(código de saída: 1)
+
+# rmmod zigcalc
+(código de saída: 0)
+

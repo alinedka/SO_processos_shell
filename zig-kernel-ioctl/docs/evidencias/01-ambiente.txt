@@ -1,0 +1,53 @@
+$ cat /etc/alpine-release
+3.24.3
+
+$ uname -r
+6.18.64-0-virt
+
+$ uname -m
+x86_64
+
+$ zig version
+0.16.0
+
+$ gcc --version | head -1
+gcc (Alpine 15.2.0) 15.2.0
+
+$ make --version | head -1
+GNU Make 4.4.1
+
+$ strace -V | head -1
+strace -- version 6.19
+
+$ modinfo -V 2>&1 | head -1
+kmod version 34.2
+
+$ apk list -I linux-virt linux-virt-dev
+linux-virt-6.18.64-r0 x86_64 {linux-lts} (GPL-2.0-only) [installed]
+linux-virt-dev-6.18.64-r0 x86_64 {linux-lts} (GPL-2.0-only) [installed]
+
+$ ls -l /lib/modules/$(uname -r)/build
+lrwxrwxrwx    1 root     root            37 Nov 21 13:13 /lib/modules/6.18.64-0-virt/build -> /usr/src/linux-headers-6.18.64-0-virt
+
+--- Problema encontrado na preparação (registrado em 21/11/2026) ---
+A VM estava no kernel 6.18.60-0-virt, mas o repositório do Alpine 3.24 só
+oferecia o linux-virt-dev 6.18.64. Com isso, /lib/modules/$(uname -r)/build
+não existia e o módulo não podia ser compilado para o kernel em execução:
+
+$ apk list -I linux-virt linux-virt-dev
+linux-virt-6.18.60-r0 x86_64 {linux-lts} (GPL-2.0-only) [installed]
+linux-virt-dev-6.18.64-r0 x86_64 {linux-lts} (GPL-2.0-only) [installed]
+$ ls /lib/modules/
+6.18.60-0-virt
+6.18.64-0-virt
+$ ls /lib/modules/6.18.60-0-virt/build
+ls: /lib/modules/6.18.60-0-virt/build: No such file or directory
+
+Correção: atualizar o kernel para a mesma versão dos headers e reiniciar.
+$ apk add -u linux-virt   (seguido de reboot)
+* creating /boot/initramfs-virt for 6.18.64-0-virt
+* /boot is device /dev/sda1
+linux-virt-6.18.64-r0 x86_64 {linux-lts} (GPL-2.0-only) [installed]
+linux-virt-dev-6.18.64-r0 x86_64 {linux-lts} (GPL-2.0-only) [installed]
+6.18.64-0-virt
+/lib/modules/6.18.64-0-virt/build

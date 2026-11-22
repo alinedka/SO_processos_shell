@@ -1,0 +1,65 @@
+# uname -r
+6.18.64-0-virt
+
+# insmod ./zigcalc.ko
+
+# lsmod | grep zigcalc
+zigcalc                16384  0
+
+# modinfo ./zigcalc.ko
+filename:       /home/aline/zig-kernel-ioctl/./zigcalc.ko
+version:        1.0
+description:    Calculadora em Zig 0.16.0 exposta por /dev/zigcalc via ioctl
+author:         Aline, Guilherme e Mateus
+license:        GPL
+srcversion:     70A50C22B3DD6131154EE6E
+depends:        
+name:           zigcalc
+retpoline:      Y
+vermagic:       6.18.64-0-virt SMP preempt mod_unload modversions 
+
+# ls -l /dev/zigcalc
+crw-rw----    1 root     root      245,   0 Nov 21 13:17 /dev/zigcalc
+
+# grep zigcalc /proc/devices
+245 zigcalc
+
+# ls -l /sys/class/zigcalc/
+total 0
+lrwxrwxrwx    1 root     root             0 Nov 21 13:17 zigcalc -> ../../devices/virtual/zigcalc/zigcalc
+
+# cat /sys/class/zigcalc/zigcalc/dev
+245:0
+
+# dmesg | tail -n 30
+[    2.575848] vmwgfx 0000:00:02.0: [drm] MOB limits: max mob size = 1048576 KiB, max mob pages = 262144
+[    2.575850] vmwgfx 0000:00:02.0: [drm] Max GMR ids is 8192
+[    2.575851] vmwgfx 0000:00:02.0: [drm] Max number of GMR pages is 1048576
+[    2.575852] vmwgfx 0000:00:02.0: [drm] Maximum display memory size is 16384 KiB
+[    2.577068] vmwgfx 0000:00:02.0: [drm] Screen Target display unit initialized
+[    2.577216] vmwgfx 0000:00:02.0: [drm] Fifo max 0x00200000 min 0x00001000 cap 0x00000355
+[    2.577954] vmwgfx 0000:00:02.0: [drm] Using command buffers with DMA pool.
+[    2.577958] vmwgfx 0000:00:02.0: [drm] Available shader model: Legacy.
+[    2.578300] [drm] Initialized vmwgfx 2.21.0 for 0000:00:02.0 on minor 0
+[    2.585663] Console: switching to colour frame buffer device 160x50
+[    2.596263] vmwgfx 0000:00:02.0: [drm] fb0: vmwgfxdrmfb frame buffer device
+[    2.607542] e1000: Intel(R) PRO/1000 Network Driver
+[    2.607545] e1000: Copyright (c) 1999-2006 Intel Corporation.
+[    2.962503] e1000 0000:00:03.0 eth0: (PCI:33MHz:32-bit) 08:00:27:c9:ac:1c
+[    2.962511] e1000 0000:00:03.0 eth0: Intel(R) PRO/1000 Network Connection
+[    2.973197] piix4_smbus 0000:00:07.0: SMBus Host Controller at 0x4100, revision 0
+[    2.976245] vboxguest: host-version: 7.2.22r175245 0x8000000f
+[    2.976731] vbg_heartbeat_init: Setting up heartbeat to trigger every 2000 milliseconds
+[    2.976812] input: VirtualBox mouse integration as /devices/pci0000:00/0000:00:04.0/input/input5
+[    2.987560] mousedev: PS/2 mouse device common for all mice
+[    2.989079] input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input6
+[    3.050929] NET: Registered PF_PACKET protocol family
+[    3.159115] EXT4-fs (sda3): re-mounted 3a0d490b-3f4b-4e3e-9eea-5a661bceb357 r/w.
+[    3.211527] EXT4-fs (sda3): re-mounted 3a0d490b-3f4b-4e3e-9eea-5a661bceb357.
+[    3.271852] Adding 1989628k swap on /dev/sda2.  Priority:-2 extents:1 across:1989628k 
+[    3.374070] EXT4-fs (sda1): mounted filesystem f62bad78-be39-481b-ab6a-24e6a8886e0e r/w with ordered data mode. Quota mode: none.
+[    5.495829] e1000: eth0 NIC Link is Up 1000 Mbps Full Duplex, Flow Control: RX
+[  175.128615] zigcalc: loading out-of-tree module taints kernel.
+[  175.128619] zigcalc: module verification failed: signature and/or required key missing - tainting kernel
+[  175.128857] zigcalc: carregado: /dev/zigcalc major=245 minor=0 (operações em Zig)
+

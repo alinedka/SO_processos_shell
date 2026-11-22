@@ -1,0 +1,56 @@
+Travas do build do objeto Zig (kernel/Kbuild), testadas em 22/11/2026 na VM zig-kernel
+(Alpine 3.24.3, kernel 6.18.64-0-virt, Zig 0.16.0), numa cópia descartável em /tmp/trava.
+
+Contexto: a revisão do projeto encontrou duas garantias que existiam só no papel.
+  1. O passo RETHUNK deveria falhar se o assembly não tivesse nenhum `ret`, mas a
+     primeira versão era `grep -Eq ... && sed ... > $@`. O Kbuild roda os comandos com
+     `set -e`, e o `set -e` não interrompe quando falha um comando que não é o último
+     de uma lista `a && b`. Resultado: código de saída 0, e um .s antigo era
+     reaproveitado sem erro.
+  2. O relatório dizia que `std.debug.no_panic` transforma caminhos de panic em erro de
+     compilação. No Zig 0.16 isso é falso: todas as funções de lib/std/debug/no_panic.zig
+     são `@branchHint(.cold); @trap();`, e @trap gera `ud2`, que no kernel é um Oops.
+
+Correções no kernel/Kbuild:
+  * cmd_rethunk: apaga o arquivo antigo, testa com `if ! grep ...; then exit 1; fi`
+    antes da troca e confere com outro `if` que não sobrou nenhum `ret` depois dela.
+  * check_ud2 (depois do AS ou do build-obj): `objdump -d` no objeto Zig; se houver
+    `ud2`, o objeto é apagado e o build falha.
+
+No build normal (02-build-modulo.txt) as duas travas passam: 3 `ret` trocados e 0 `ud2`.
+Abaixo, os dois casos de falha provocados de propósito.
+
+### Teste 1: assembly sem nenhum ret (ZIG=/tmp/zig-sem-ret apaga os ret do .s)
+$ make -C /lib/modules/$(uname -r)/build M=$PWD/kernel ZIG=/tmp/zig-sem-ret modules
+  ZIG     zigcalc_zig.s
+  RETHUNK zigcalc_zig_rethunk.s
+RETHUNK: nenhum ret em zigcalc_zig.s
+make[3]: *** [Kbuild:125: zigcalc_zig_rethunk.s] Error 1
+make[2]: *** [/usr/src/linux-headers-6.18.64-0-virt/Makefile:2051: .] Error 2
+make[1]: *** [/usr/src/linux-headers-6.18.64-0-virt/Makefile:248: __sub-make] Error 2
+make: *** [Makefile:248: __sub-make] Error 2
+(código de saída do make: 2)
+arquivo zigcalc_zig_rethunk.s ficou? não (apagado)
+zigcalc.ko gerado? não
+
+### Teste 2: código Zig com um caminho de panic (@panic com no_panic -> @trap -> ud2)
+$ tail -5 kernel/zigcalc.zig
+
+export fn zig_teste_panic(x: c_int) c_int {
+    if (x == 42) @panic("teste");
+    return x;
+}
+$ make modulo
+make -C /lib/modules/6.18.64-0-virt/build M=/tmp/trava/kernel ZIG=zig modules
+  ZIG     zigcalc_zig.s
+  RETHUNK zigcalc_zig_rethunk.s
+  AS      zigcalc_zig.o
+ZIG: zigcalc_zig.o contém ud2 (caminho de @trap/panic)
+make[4]: *** [Kbuild:128: zigcalc_zig.o] Error 1
+make[3]: *** [/usr/src/linux-headers-6.18.64-0-virt/Makefile:2051: .] Error 2
+make[2]: *** [/usr/src/linux-headers-6.18.64-0-virt/Makefile:248: __sub-make] Error 2
+make[1]: *** [Makefile:248: __sub-make] Error 2
+make: *** [Makefile:25: modulo] Error 2
+(código de saída do make: 2)
+zigcalc_zig.o ficou? não (apagado)
+zigcalc.ko gerado? não

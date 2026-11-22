@@ -1,0 +1,116 @@
+Falhas encontradas ao integrar o objeto Zig ao Kbuild (kernel 6.18.64-0-virt)
+e como cada uma foi resolvida. Saídas reais do `make modulo` na VM.
+
+=============================================================================
+Falha 1: objtool recusa o zigcalc.o ("unannotated intra-function call")
+=============================================================================
+Flags do Zig na época: ... -O ReleaseSmall ... -fno-unwind-tables -fstrip
+
+  CC [M]  zigcalc_glue.o
+  ZIG     zigcalc_zig.o
+  LD [M]  zigcalc.o
+zigcalc.o: warning: objtool: zig_executar+0x17: unannotated intra-function call
+make[4]: *** [/usr/src/linux-headers-6.18.64-0-virt/scripts/Makefile.build:503: zigcalc.o] Error 255
+make[4]: *** Deleting file 'zigcalc.o'
+
+Diagnóstico (objdump -d zigcalc_zig.o):
+
+0000000000000000 <zig_executar>:
+   ...
+  17:	call   de <zig_executar+0xde>
+   ...
+  objdump -t: só existiam os símbolos globais zig_executar (tamanho 0xde)
+  e zig_comando_valido (em 0xfe).
+
+O Zig não inlinou a função interna `identificar` (em 0xde) e, por causa do
+strip, ela ficou SEM símbolo. O objtool, que no 6.18 roda sobre o zigcalc.o
+já ligado (C + Zig), viu uma chamada para um endereço sem função conhecida,
+logo após o fim de zig_executar, e tratou como "chamada intra-função" não
+anotada, que quebraria o unwinder ORC. Isso é erro fatal.
+
+Observação: OBJECT_FILES_NON_STANDARD_zigcalc_zig.o := y NÃO resolve,
+porque ele só desliga o objtool por objeto, e a verificação acontece no
+objeto composto.
+
+Correção: tirar -fstrip E passar -fno-strip (no Zig, ReleaseSmall faz strip
+por padrão). Com isso, cada função ganha seu símbolo local:
+
+0000000000000000 l     F .text	00000000000000de zigcalc.zig_executar
+00000000000000de l     F .text	0000000000000020 zigcalc.identificar
+00000000000000fe l     F .text	0000000000000024 zigcalc.zig_comando_valido
+
+=============================================================================
+Falha 2: modpost exige o arquivo .cmd do objeto Zig
+=============================================================================
+  MODPOST Module.symvers
+./.zigcalc_zig.o.cmd: No such file or directory
+make[4]: *** [/usr/src/linux-headers-6.18.64-0-virt/scripts/Makefile.modpost:147: Module.symvers] Error 1
+
+O Kbuild grava, para cada objeto, um .<nome>.o.cmd com o comando usado, e o
+modpost lê esses arquivos para todos os objetos do módulo. A primeira versão
+usava uma regra make comum (`$(ZIG) build-obj ...`), que não gera o .cmd.
+
+Correção: escrever a regra no formato do Kbuild:
+
+  quiet_cmd_zig = ZIG     $@
+        cmd_zig = $(ZIG) build-obj $(ZIG_FLAGS) ... -femit-bin=$@ $<
+  $(obj)/zigcalc_zig.o: $(src)/zigcalc.zig $(src)/zigcalc_abi.zig FORCE
+  	$(call if_changed,zig)
+  targets += zigcalc_zig.o
+
+O if_changed gera o .zigcalc_zig.o.cmd e ainda recompila o objeto quando as
+flags mudam.
+
+=============================================================================
+Aviso 3: "'naked' return found in MITIGATION_RETHUNK build" (RESOLVIDO)
+=============================================================================
+Depois das correções 1 e 2, o módulo compilava e passava 34/34 testes, mas o
+objtool avisava:
+
+zigcalc.o: warning: objtool: zigcalc.zig_executar+0xba: 'naked' return found in MITIGATION_RETHUNK build
+zigcalc.o: warning: objtool: zigcalc.identificar+0x1f: 'naked' return found in MITIGATION_RETHUNK build
+zigcalc.o: warning: objtool: zigcalc.zig_comando_valido+0x23: 'naked' return found in MITIGATION_RETHUNK build
+
+O kernel em uso tem CONFIG_MITIGATION_RETHUNK=y (mitigação de Retbleed/SRSO).
+Todo o C é compilado com -mfunction-return=thunk-extern: cada `ret` vira
+`jmp __x86_return_thunk`. O objtool lista esses pontos na seção .return_sites,
+e o kernel os ajusta na carga do módulo (apply_returns), apontando para o
+thunk adequado ao processador. O Zig 0.16.0 não tem opção equivalente, então
+as três funções Zig terminavam em `ret` comum e ficavam sem a mitigação.
+
+Contorno adotado (kernel/Kbuild): o objeto Zig passa a ser gerado em 3 passos
+
+  ZIG     zigcalc_zig.s          zig build-obj ... -fno-emit-bin -femit-asm=...
+  RETHUNK zigcalc_zig_rethunk.s  sed: cada linha `ret` vira `jmp __x86_return_thunk`
+  AS      zigcalc_zig.o          zig cc -c (assembler do LLVM)
+
+O código continua sendo 100% gerado pelo Zig; só a instrução de retorno é
+reescrita, igual à que o gcc gera. O passo só é ativado quando o kernel tem
+CONFIG_MITIGATION_RETHUNK=y e é x86_64.
+
+Resultado (ver 02-build-modulo.txt):
+  * os avisos sumiram;
+  * as três funções Zig terminam em R_X86_64_PLT32 __x86_return_thunk;
+  * .return_sites do zigcalc.o tem 10 entradas, e três delas são
+    .text+0x2fe, +0x345, +0x36d = zig_executar+0xba, identificar+0x1f e
+    zig_comando_valido+0x23, os mesmos pontos que o objtool apontava;
+  * tests/test.sh: 36/36 OK (teste-20261121-132525).
+
+=============================================================================
+Falha 4 (menor): `make clean` dava erro dentro do Kbuild
+=============================================================================
+Durante o clean, o .config do kernel não é lido, CONFIG_X86_64 fica vazio, e
+o Kbuild caía no `$(error arquitetura não suportada)`. Correção: x86_64 passou
+a ser o padrão, e só CONFIG_ARM64=y troca o alvo.
+
+=============================================================================
+Falha 5 (encontrada na revisão de 22/11): a trava do RETHUNK não travava
+=============================================================================
+A primeira versão do passo era `grep -Eq '^\s+ret\s*$' $< && sed ... > $@`. O
+Kbuild roda os comandos com `set -e`, mas o `set -e` não interrompe quando falha
+um comando que não é o último de uma lista `a && b`. Se o assembly viesse sem
+nenhum `ret`, o passo terminava com código 0 e um .s antigo era reaproveitado.
+Correção: apagar o arquivo antigo, testar com `if ! grep ...; then exit 1; fi`
+e conferir depois da troca que não sobrou nenhum `ret`. Na mesma revisão foi
+incluída a verificação de `ud2` no objeto Zig. Teste das duas travas, com falha
+provocada de propósito: 02b-travas-do-build.txt.
