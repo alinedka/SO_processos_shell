@@ -10,7 +10,7 @@ com os mesmos números dos `TODO`s do esqueleto do enunciado.
 
 📄 **Relatório do trabalho, com os testes e prints:** [`docs/RELATORIO.md`](docs/RELATORIO.md)
 
-## Como compilar e executar (No Linux)
+## Como compilar e executar (Linux)
 
 Requer Zig **0.16.x**.
 
